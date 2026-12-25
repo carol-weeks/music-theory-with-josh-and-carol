@@ -39,6 +39,15 @@ app.whenReady().then(async () => {
       go("Music Lab"); go("Play the chord"); const piano = document.querySelector(".piano"); piano.querySelector("button").focus(); piano.dispatchEvent(new KeyboardEvent("keydown", { key: "g", bubbles: true }));
       ok(saved().users.Sam.progress.labPlays === 2, "lab plays saved");
       go("Courses"); go("13. Ear Training"); go("Final test"); ok(Q.qs.every(q => q.clip), "ear final has sounds"); go("Play the sound"); go("Leave the quiz");
+      go("Courses"); go("8. Instruments"); go("Sound Gallery"); ok(document.title.startsWith("Sound Gallery"), "gallery open");
+      go("Play all, with names"); await tick(2600); ok(tourTimer, "tour running");
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); ok(!tourTimer && document.title.startsWith("Sound Gallery"), "escape stops the tour and stays");
+      go("1. Violin"); ok(saved().users.Sam.progress.heard >= 2, "gallery plays counted");
+      go("Name That Sound quiz"); ok(Q.qs.length === 10, "name that sound has 10");
+      while (Q && pageId === "quiz") { const q = Q.qs[Q.i]; go(q.choices.indexOf(q.answer) + 1 + ". "); btns().find(b => b.textContent === "Next question" || b.textContent === "See my score").click(); }
+      ok(saved().users.Sam.progress.gallery.orchestra === 100, "gallery score saved");
+      go("Back to the Sound Gallery"); go("Match the sounds"); ok(M.sound && M.total === 6, "gallery matching");
+      go("Courses"); go("12. Popular"); go("Stage 1"); go("Lesson 3"); ok(btns().some(b => b.textContent === "Listen: New Orleans jazz"), "lesson has gallery sounds");
       go("My Progress"); ok(document.body.textContent.includes("Badges earned"), "progress");
       go("Settings"); const c = document.querySelector("#s_contrast"); c.checked = true; c.dispatchEvent(new Event("change")); ok(document.body.classList.contains("contrast"), "contrast on");
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); ok(document.title.startsWith("Courses"), "escape goes back");

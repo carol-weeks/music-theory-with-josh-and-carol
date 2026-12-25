@@ -14,7 +14,7 @@ stdenv.mkDerivation {
     runHook preInstall
     d=$out/share/music-theory-with-josh-and-carol
     mkdir -p $d/www $d/linux $out/bin
-    cp www/sounds.js www/theory.js www/courses1.js www/courses2.js www/courses3.js www/courses4.js $d/www/
+    cp www/sounds.js www/theory.js www/courses1.js www/courses2.js www/courses3.js www/courses4.js www/gallery.js $d/www/
     cp linux/main.js linux/makesounds.js linux/speak_helper.py linux/app_voices.py $d/linux/
     cat > $out/bin/music-theory-with-josh-and-carol <<SH
     #!${stdenv.shell}

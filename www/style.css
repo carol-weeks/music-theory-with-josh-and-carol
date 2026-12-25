@@ -34,3 +34,4 @@ body.contrast button:focus-visible { background: #ff0; color: #000; }
 body.contrast nav button.current { border-width: 6px; }
 body.contrast #status { background: #000; color: #fff; border-color: #ff0; }
 body.contrast .feedback.right, body.contrast .feedback.wrong { background: #000; border: 2px solid #ff0; }
+.about { font-weight: normal; opacity: 0.85; }

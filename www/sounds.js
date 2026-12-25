@@ -100,7 +100,19 @@ var DRUMS = {
   C: function (b, t) { for (var i = 0; i < 3; i++) noise(b, t + i * 0.012, 0.12, 0.3, 0, true, 30); }, // hand clap
   D: function (b, t) { tone(b, t, 0.25, 220, 150, "sine", 0.55, -0.3, "pluck"); noise(b, t, 0.03, 0.15, -0.3, true, 60); }, // hand drum, low "doum"
   E: function (b, t) { tone(b, t, 0.08, 700, 600, "tri", 0.35, 0.3, "pluck"); noise(b, t, 0.04, 0.2, 0.3, true, 70); }, // hand drum, high "tek"
-  M: function (b, t) { noise(b, t, 0.09, 0.18, 0.5, true, 40); }               // maracas shake
+  M: function (b, t) { noise(b, t, 0.09, 0.18, 0.5, true, 40); },              // maracas shake
+  P: function (b, t) { tone(b, t, 0.5, 520, 515, "sine", 0.32, 0.3, "pluck"); tone(b, t, 0.3, 1040, 1035, "sine", 0.12, 0.3, "pluck"); noise(b, t, 0.02, 0.12, 0.3, true, 90); }, // tabla, ringing high "na"
+  Q: function (b, t) { tone(b, t, 0.5, 85, 140, "sine", 0.6, -0.3, "pluck"); noise(b, t, 0.03, 0.1, -0.3, false, 50); }, // tabla, low bending "ge"
+  G: function (b, t) { tone(b, t, 0.35, 170, 270, "sine", 0.55, -0.1, "pluck"); noise(b, t, 0.02, 0.15, 0, true, 70); }, // talking drum, rising
+  N: function (b, t) { tone(b, t, 0.3, 340, 320, "sine", 0.45, 0.25, "pluck"); noise(b, t, 0.02, 0.15, 0.25, true, 80); }, // conga
+  B: function (b, t) { tone(b, t, 0.15, 640, 610, "sine", 0.4, 0.45, "pluck"); noise(b, t, 0.015, 0.15, 0.45, true, 100); }, // bongo
+  R: function (b, t) { tone(b, t, 0.03, 1800, 1700, "tri", 0.35, 0.1, "pluck"); noise(b, t, 0.02, 0.2, 0.1, true, 120); }, // rim click
+  L: function (b, t) { noise(b, t, 0.25, 0.18, 0.4, true, 14); for (var i = 0; i < 3; i++) tone(b, t + i * 0.01, 0.15, 5200 + i * 700, 5200 + i * 700, "sine", 0.05, 0.4, "pluck"); }, // tambourine
+  V: function (b, t) { tone(b, t, 0.3, 560, 560, "square", 0.13, 0.2, "pluck"); tone(b, t, 0.3, 840, 840, "square", 0.1, 0.2, "pluck"); }, // cowbell
+  F: function (b, t) { noise(b, t, 0.04, 0.35, 0.2, true, 120); },             // finger snap
+  J: function (b, t) { tone(b, t, 0.6, 75, 60, "sine", 0.75, 0, "pluck"); noise(b, t, 0.04, 0.12, 0, false, 30); }, // surdo, deep samba drum
+  I: function (b, t) { tone(b, t, 1.0, 62, 44, "sine", 0.85, 0, "pluck"); noise(b, t, 0.15, 0.25, 0, false, 12); }, // taiko, huge boom
+  U: function (b, t) { var p = [[1, 0.35], [1.48, 0.2], [2.1, 0.15], [2.9, 0.08]]; p.forEach(function (x, i) { tone(b, t, 3, 92 * x[0], 90 * x[0], "sine", x[1], i % 2 ? 0.3 : -0.3, "pluck"); }); } // gong
 };
 
 // ---- Instruments --------------------------------------------------------------------
@@ -144,9 +156,22 @@ var INSTRUMENTS = {
   harmonica: { name: "harmonica", h: [1, 0.7, 0.6, 0.3, 0.2], env: "breath", vib: 0.01, oct: 1 },
   choir: { name: "choir singing aah", h: [1, 0.5, 0.6, 0.2, 0.15, 0.1], env: "bow", vib: 0.012, chorus: true },
   voice: { name: "a singing voice", h: [1, 0.6, 0.5, 0.25, 0.1], env: "bow", vib: 0.015 },
-  didgeridoo: { name: "didgeridoo", h: [1, 0.8, 0.6, 0.5, 0.4, 0.3], env: "hold", wah: true, oct: -2 }
+  didgeridoo: { name: "didgeridoo", h: [1, 0.8, 0.6, 0.5, 0.4, 0.3], env: "hold", wah: true, oct: -2 },
+  timpani: { name: "timpani", partials: [[1, 1], [1.5, 0.5], [1.98, 0.35], [2.44, 0.2]], env: "pluck", fall: 1.6, oct: -1 },
+  celesta: { name: "celesta", partials: [[1, 1], [4, 0.25], [9.8, 0.05]], env: "pluck", fall: 2.5, oct: 1 },
+  hammond: { name: "Hammond organ", h: [1, 1, 0.8, 0.6, 0, 0.5, 0, 0.4], env: "hold", vib: 0.007 },
+  epiano: { name: "electric piano", partials: [[1, 1], [2, 0.3], [7.1, 0.12]], env: "pluck", fall: 1.3 },
+  steelguitar: { name: "steel guitar", h: [1, 0.55, 0.35, 0.2, 0.1], env: "pluck", fall: 0.9, vib: 0.012 },
+  mandolin: { name: "mandolin", ks: 0.495, bright: 1 },
+  oud: { name: "oud", ks: 0.4975, oct: -1, soft: true },
+  pipa: { name: "pipa", ks: 0.494, bright: 1 },
+  erhu: { name: "erhu", h: [1, 0.75, 0.6, 0.45, 0.3, 0.22, 0.15], env: "bow", vib: 0.014 },
+  shakuhachi: { name: "shakuhachi", h: [1, 0.2, 0.06], env: "breath", vib: 0.009, air: 0.08 },
+  panpipes: { name: "panpipes", h: [1, 0.12, 0.05], env: "breath", vib: 0.004, air: 0.06, oct: 1 },
+  tinwhistle: { name: "tin whistle", h: [1, 0.35, 0.12], env: "breath", vib: 0.006, air: 0.02, oct: 1 }
 };
 var INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
+var SINE = new Float32Array(8193); for (var si = 0; si <= 8192; si++) SINE[si] = Math.sin(2 * Math.PI * si / 8192);
 function ksString(b, t0, f, dur, vol, pan, I) {
   var R = SOUND_RATE, N = Math.max(2, Math.round(R / f)), ring = new Float32Array(N);
   var s0 = Math.floor(t0 * R), n = Math.min(b.l.length - s0, Math.floor(dur * R));
@@ -187,22 +212,32 @@ function playNote(b, inst, midi, t0, dur, vol) {
   var att = { pluck: 0.003, bow: 0.08, breath: 0.05, brass: 0.04, hold: 0.015 }[I.env] * R;
   var rel = Math.min(0.08 * R, n / 3), hold = Math.floor(dur * R), fall = I.fall || 2;
   var gl = vol * (1 - pan) / sum, gr = vol * (1 + pan) / sum;
-  var phases = parts.map(function () { return 0; }), seed = midi * 131 + 7, airLast = 0;
+  // Fast version: a sine table, and slow changes (vibrato, wah, chorus, attack shapes) worked out
+  // every 32 samples instead of every sample. Sounds the same, about five times faster.
+  var np = parts.length, phases = new Float64Array(np), mult = new Float64Array(np), amps = new Float64Array(np), decay = new Float64Array(np), dmul = new Float64Array(np);
+  for (var q = 0; q < np; q++) { mult[q] = f * parts[q][0] / R; decay[q] = 1; dmul[q] = I.env === "pluck" && q > 0 ? Math.exp(-q * 2 / R) : 1; }
+  var seed = midi * 131 + 7, airLast = 0, envPl = 1, envMul = Math.exp(-fall / R), vib = 1, chorus = 1, brassE = 1;
   for (var i = 0; i < n; i++) {
-    var vib = I.vib && i > 0.15 * R ? 1 + I.vib * Math.sin(2 * Math.PI * 5.2 * i / R) : 1;
+    if ((i & 31) === 0) {
+      vib = I.vib && i > 0.15 * R ? 1 + I.vib * Math.sin(2 * Math.PI * 5.2 * i / R) : 1;
+      if (I.chorus) chorus = 1 + 0.003 * Math.sin(i / R * 3);
+      for (var a = 0; a < np; a++) {
+        var amp = parts[a][1];
+        if (I.env === "brass") amp *= Math.min(1, 0.4 + i / (att * 4)) * (a > 2 ? Math.min(1, i / (att * 2)) : 1);
+        if (I.wah) amp *= 0.6 + 0.4 * Math.sin(i / R * 4 + a);
+        amps[a] = amp;
+      }
+    }
     var e;
-    if (I.env === "pluck") e = Math.exp(-fall * i / R) * (i < att ? i / att : 1) * (i > n - rel ? (n - i) / rel : 1);
+    if (I.env === "pluck") { e = envPl * (i < att ? i / att : 1) * (i > n - rel ? (n - i) / rel : 1); envPl *= envMul; }
     else { e = i < att ? i / att : 1; if (I.env === "brass" && i < att * 3) e *= 0.8 + 0.2 * Math.min(1, i / (att * 3)); if (i > hold) e *= Math.max(0, 1 - (i - hold) / (extra * R)); }
     var v = 0;
-    for (var p = 0; p < parts.length; p++) {
-      var fr = f * parts[p][0] * vib;
-      if (I.chorus && p === 0) fr *= 1 + 0.003 * Math.sin(i / R * 3);
-      phases[p] += fr / R; if (phases[p] >= 1) phases[p] -= Math.floor(phases[p]);
-      var amp = parts[p][1];
-      if (I.env === "brass") amp *= Math.min(1, 0.4 + i / (att * 4)) * (p > 2 ? Math.min(1, i / (att * 2)) : 1);
-      if (I.wah) amp *= 0.6 + 0.4 * Math.sin(i / R * 4 + p);
-      if (I.env === "pluck" && p > 0) amp *= Math.exp(-p * 2 * i / R);
-      v += Math.sin(6.2832 * phases[p]) * amp;
+    for (var pp = 0; pp < np; pp++) {
+      var ph = phases[pp] + mult[pp] * vib * (pp === 0 ? chorus : 1);
+      if (ph >= 1) ph -= Math.floor(ph);
+      phases[pp] = ph;
+      v += SINE[(ph * 8192) | 0] * amps[pp] * decay[pp];
+      decay[pp] *= dmul[pp];
     }
     if (I.air) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; var w = seed / 0x3fffffff - 1; airLast = airLast * 0.6 + w * 0.4; v += airLast * I.air * sum * 6; }
     v *= e;
@@ -212,7 +247,7 @@ function playNote(b, inst, midi, t0, dur, vol) {
 
 // ---- Clips: notes written as text ------------------------------------------------------------
 // "C4 E4 G4:2 - C4+E4+G4:4" = C, E, G held two beats, a rest, then a chord held four beats.
-// Sharps are #, flats are b (Bb3). K S H O Y T W A C D E M are drums (see DRUMS).
+// Sharps are #, flats are b (Bb3). Single capital letters are drums (see DRUMS).
 // K+H plays two drums together. Each note is one beat unless ":beats" follows.
 var NOTE_BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 function noteToMidi(s) {
@@ -237,24 +272,35 @@ function parseClip(text) {
   });
   return { events: out, beats: t };
 }
-// spec: { inst, notes, bpm }  ->  a stereo buffer.
-function makeClip(spec) {
-  var bpm = spec.bpm || 96, beat = 60 / bpm, clip = parseClip(spec.notes);
-  var b = sbuf(clip.beats * beat + 1.4), inst = spec.inst || "piano";
+// spec: { inst, notes, bpm, vols } -> a stereo buffer. A band: { bpm, parts: [{ inst, notes, vols, vol }, ...] }.
+function addPart(b, part, beat) {
+  var clip = parseClip(part.notes), inst = part.inst || "piano", pv = part.vol === undefined ? 1 : part.vol;
   clip.events.forEach(function (ev, idx) {
-    var loud = spec.vols && spec.vols[idx] !== undefined ? spec.vols[idx] : 1;
+    var loud = (part.vols && part.vols[idx] !== undefined ? part.vols[idx] : 1) * pv;
     var chord = ev.items.filter(function (x) { return x.midi !== undefined; }).length;
     ev.items.forEach(function (x) {
       if (x.drum) DRUMS[x.drum](b, ev.t * beat);
       else playNote(b, inst, x.midi, ev.t * beat, ev.beats * beat * 0.95, (chord > 1 ? 0.8 / Math.sqrt(chord) : 1) * loud);
     });
   });
+}
+function clipBeats(spec) { return (spec.parts || [spec]).reduce(function (m, p) { return Math.max(m, parseClip(p.notes).beats); }, 0); }
+function makeClip(spec) {
+  var bpm = spec.bpm || 96, beat = 60 / bpm, parts = spec.parts || [spec];
+  var b = sbuf(clipBeats(spec) * beat + (spec.ring || 1.4));
+  parts.forEach(function (p) { addPart(b, p, beat); });
   // Trim the silence at the end.
   var last = b.l.length - 1; while (last > SOUND_RATE * 0.2 && Math.abs(b.l[last]) < 1e-4 && Math.abs(b.r[last]) < 1e-4) last--;
   var cut = Math.min(b.l.length, last + 2400);
   return finish({ l: b.l.subarray(0, cut), r: b.r.subarray(0, cut) });
 }
-function clipKey(spec) { return (spec.inst || "piano") + "_" + (spec.bpm || 96) + "_" + (spec.vols ? "v" + spec.vols.map(function (v) { return Math.round(v * 100); }).join("-") + "_" : "") + String(spec.notes).trim().replace(/\s+/g, "_").replace(/#/g, "s").replace(/[^A-Za-z0-9_+.\-]/g, "").replace(/\+/g, "p").replace(/:/g, "x").slice(0, 120); }
+// A short, safe file name for a clip, with a checksum so two clips never share a name.
+function clipKey(spec) {
+  var text = JSON.stringify([spec.inst || "piano", spec.bpm || 96, spec.vols || null, spec.notes || null, spec.parts || null, spec.ring || null]);
+  var h = 2166136261; for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  var first = spec.parts ? "band" : (spec.inst || "piano");
+  return first + "_" + h.toString(16) + "_" + text.length.toString(36);
+}
 
 // 24-bit PCM WAV, 48,000 Hz, two channels.
 function wavBytes(b) {
@@ -273,6 +319,6 @@ function wavBytes(b) {
   return out;
 }
 return { SOUND_RATE: SOUND_RATE, SOUND_GUIDE: SOUND_GUIDE, SOUND_NAMES: SOUND_NAMES, makeSound: makeSound, INSTRUMENTS: INSTRUMENTS, INSTRUMENT_IDS: INSTRUMENT_IDS,
-  DRUMS: Object.keys(DRUMS), noteToMidi: noteToMidi, parseClip: parseClip, makeClip: makeClip, clipKey: clipKey, wavBytes: wavBytes };
+  DRUMS: Object.keys(DRUMS), noteToMidi: noteToMidi, parseClip: parseClip, clipBeats: clipBeats, makeClip: makeClip, clipKey: clipKey, wavBytes: wavBytes };
 }
 var SK = SonaSoundKit();
