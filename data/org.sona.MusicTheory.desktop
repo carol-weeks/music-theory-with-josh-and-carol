@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Music Theory With Josh & Carol
+Comment=Music theory courses with lessons, quizzes, a matching game and a study guide. For blind and sighted learners.
+Exec=music-theory-with-josh-and-carol
+Icon=org.sona.MusicTheory
+Terminal=false
+Categories=Education;Music;
+Keywords=music;theory;lessons;quiz;instruments;scales;chords;accessible;
