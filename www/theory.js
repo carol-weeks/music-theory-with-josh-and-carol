@@ -32,6 +32,21 @@ function nextLesson(l) {
   var all = allLessons(), i = all.indexOf(l);
   return i >= 0 && i + 1 < all.length && all[i + 1].course === l.course ? all[i + 1] : null;
 }
+// ---- Sound Gallery (gallery.js fills it) ----------------------------------------------------
+// Each course has named sounds: { id, name, about, lesson (a lesson id or null), clip }.
+var GALLERY = {};
+function gallery(courseId, items) {
+  GALLERY[courseId] = items.map(function (it) { return { id: courseId + ":" + it[0], name: it[1], about: it[2], lesson: it[3] ? courseId + "-" + it[3] : null, clip: it[4] }; });
+}
+function courseGallery(c) { return GALLERY[c.id] || []; }
+function galleryFor(l) { return courseGallery(l.course).filter(function (g) { return g.lesson === l.id; }); }
+// "Which sound is this?" with three other sounds of the same course as the wrong answers.
+function galleryQuestion(item, c, rng) {
+  var others = shuffle(courseGallery(c).filter(function (g) { return g.name !== item.name; }), rng).slice(0, 3).map(function (g) { return g.name; });
+  return { q: "Listen. Which of these is it?", choices: shuffle(others.concat([item.name]), rng), answer: item.name, why: item.name + ". " + item.about, clip: item.clip, ear: true };
+}
+function galleryQuiz(c, rng, n) { return shuffle(courseGallery(c), rng).slice(0, n || 10).map(function (g) { return galleryQuestion(g, c, rng); }); }
+
 function paragraphs(text) { return String(text).split(/\n\s*\n/).map(function (p) { return p.replace(/\s+/g, " ").trim(); }).filter(Boolean); }
 function lessonText(l) {
   return paragraphs(l.text).join("\n\n") + (l.tip ? "\n\n" + (l.who === "Josh" ? "Josh's tip: " : "Carol's fun fact: ") + l.tip : "");
@@ -180,18 +195,21 @@ function lessonQuiz(l, rng, earCount) {
 function stageQuiz(s, rng) {
   var qs = [];
   s.lessons.forEach(function (l) { qs = qs.concat(l.quiz.map(function (it) { return fromData(it, rng); })); if (l.ear) for (var i = 0; i < (l.quiz.length ? 2 : 4); i++) qs.push(earQuestion(earKind(l, Math.floor(rng() * 5)), rng)); });
-  return shuffle(qs, rng).slice(0, 10);
+  qs = shuffle(qs, rng).slice(0, 8);
+  var g = shuffle(courseGallery(s.course).filter(function (x) { return x.lesson && x.lesson.indexOf(s.id + "-") === 0; }), rng).slice(0, 2);
+  return shuffle(qs.concat(g.map(function (x) { return galleryQuestion(x, s.course, rng); })), rng);
 }
 function finalExam(c, rng) {
   var qs = [];
   c.stages.forEach(function (s) { s.lessons.forEach(function (l) { qs = qs.concat(l.quiz.map(function (it) { return fromData(it, rng); })); if (l.ear) for (var i = 0; i < (l.quiz.length ? 1 : 2); i++) qs.push(earQuestion(earKind(l, Math.floor(rng() * 5)), rng)); }); });
-  return shuffle(qs, rng).slice(0, 15);
+  qs = shuffle(qs, rng).slice(0, 12);
+  return shuffle(qs.concat(galleryQuiz(c, rng, 3)), rng);
 }
 function stars(right, total) { var p = total ? right / total : 0; return p >= 1 ? 3 : p >= 0.8 ? 2 : p >= 0.6 ? 1 : 0; }
 var PASS = 0.6;
 
 // ---- Saved progress --------------------------------------------------------------------------------
-function newProgress() { return { lessons: {}, read: {}, stages: {}, finals: {}, match: {}, notes: {}, points: 0, perfect: 0, matchWins: 0, labPlays: 0, earRight: 0, bestStreak: 0, badges: [], last: null }; }
+function newProgress() { return { lessons: {}, read: {}, stages: {}, finals: {}, match: {}, notes: {}, points: 0, perfect: 0, matchWins: 0, labPlays: 0, gallery: {}, heard: 0, earRight: 0, bestStreak: 0, badges: [], last: null }; }
 function fixProgress(p) {
   var d = newProgress(); p = p && typeof p === "object" ? p : {};
   for (var k in d) if (!(k in p) || typeof p[k] !== typeof d[k] || Array.isArray(d[k]) !== Array.isArray(p[k])) p[k] = d[k];
@@ -199,10 +217,10 @@ function fixProgress(p) {
 }
 // Records a quiz. kind: "lesson", "stage" or "final". Returns what to say about it.
 function recordQuiz(p, kind, id, right, total) {
-  var pct = total ? Math.round(100 * right / total) : 0, store = kind === "lesson" ? p.lessons : kind === "stage" ? p.stages : p.finals;
+  var pct = total ? Math.round(100 * right / total) : 0, store = kind === "lesson" ? p.lessons : kind === "stage" ? p.stages : kind === "gallery" ? p.gallery : p.finals;
   var before = store[id] || 0, better = pct > before;
   if (better) store[id] = pct;
-  p.points += right * (kind === "final" ? 3 : kind === "stage" ? 2 : 1);
+  p.points += right * (kind === "final" ? 3 : kind === "stage" || kind === "gallery" ? 2 : 1);
   if (pct === 100 && total >= 3) p.perfect++;
   p.last = id;
   return { pct: pct, best: Math.max(pct, before), better: better && before > 0, passed: pct >= PASS * 100, stars: stars(right, total) };
@@ -244,6 +262,8 @@ function badgeList() {
     { id: "match", name: "Perfect Pair", about: "Win a matching game.", test: function (p) { return p.matchWins >= 1; } },
     { id: "match10", name: "Matching Maestro", about: "Win 10 matching games.", test: function (p) { return p.matchWins >= 10; } },
     { id: "ear", name: "Golden Ears", about: "Answer 25 listening questions right.", test: function (p) { return p.earRight >= 25; } },
+    { id: "detective", name: "Sound Detective", about: "Score 80 percent or more in the Name That Sound quiz of 3 courses.", test: function (p) { return Object.keys(p.gallery).filter(function (k) { return p.gallery[k] >= 80; }).length >= 3; } },
+    { id: "listener", name: "Big Listener", about: "Play 100 sounds in the Sound Galleries.", test: function (p) { return p.heard >= 100; } },
     { id: "lab", name: "Lab Explorer", about: "Play 20 sounds in the Music Lab.", test: function (p) { return p.labPlays >= 20; } },
     { id: "notes", name: "Note Taker", about: "Write your own note in the Study Guide.", test: function (p) { return Object.keys(p.notes).some(function (k) { return p.notes[k]; }); } },
     { id: "points500", name: "500 Points", about: "Earn 500 points.", test: function (p) { return p.points >= 500; } }
@@ -270,6 +290,7 @@ function matchSets() {
   var out = [{ id: "all", title: "Words from every course" }];
   COURSES.forEach(function (c) { if (termsFor("course-" + c.id).length >= 6) out.push({ id: "course-" + c.id, title: "Words: " + c.title }); });
   Object.keys(SOUND_SETS).forEach(function (k) { out.push({ id: k, title: SOUND_SETS[k].title }); });
+  COURSES.forEach(function (c) { if (courseGallery(c).length >= 6) out.push({ id: "gallery-" + c.id, title: "Sounds: " + c.title }); });
   return out;
 }
 function termsFor(setId) {
@@ -279,8 +300,9 @@ function termsFor(setId) {
 }
 function newMatch(setId, rng, size) {
   size = size || 6;
-  var pairs = SOUND_SETS[setId] ? SOUND_SETS[setId].make(rng) : shuffle(termsFor(setId), rng);
-  var sound = !!SOUND_SETS[setId], seen = {};
+  var gc = setId.indexOf("gallery-") === 0 ? findCourse(setId.slice(8)) : null;
+  var pairs = gc ? shuffle(courseGallery(gc), rng).map(function (g) { return { a: "Play sound", clip: g.clip, b: g.name }; }) : SOUND_SETS[setId] ? SOUND_SETS[setId].make(rng) : shuffle(termsFor(setId), rng);
+  var sound = !!SOUND_SETS[setId] || !!gc, seen = {};
   pairs = pairs.filter(function (p) { var a = "a:" + p.a, b = "b:" + p.b; if ((!sound && seen[a]) || seen[b]) return false; seen[a] = seen[b] = 1; return true; }).slice(0, size);
   pairs.forEach(function (p, i) { p.n = i; });
   var left = shuffle(pairs, rng).map(function (p, i) { return { pair: p.n, label: sound ? "Sound " + (i + 1) : p.a, clip: p.clip || null }; });
@@ -314,6 +336,7 @@ function studyNotes(l, p) {
   if (l.terms.length) { lines.push("Words to know:"); l.terms.forEach(function (t) { lines.push("- " + t[0] + ": " + t[1]); }); }
   if (l.tip) lines.push((l.who === "Josh" ? "Josh's tip: " : "Carol's fun fact: ") + l.tip);
   if (l.quiz.length) { lines.push("Questions to remember:"); l.quiz.forEach(function (q) { lines.push("- " + q[0] + " Answer: " + q[1] + "." + (q[3] ? " " + q[3] : "")); }); }
+  var gs = galleryFor(l); if (gs.length) { lines.push("Sounds to know (in the Sound Gallery):"); gs.forEach(function (g) { lines.push("- " + g.name + ": " + g.about); }); }
   if (l.ear) lines.push("Listening practice: " + [].concat(l.ear).filter(function (k, i, a) { return a.indexOf(k) === i; }).map(function (k) { return EAR_ABOUT[k]; }).join(" Also: "));
   if (p && p.notes[l.id]) lines.push("My notes: " + p.notes[l.id]);
   return lines.join("\n");
@@ -325,9 +348,10 @@ var EAR_ABOUT = { highlow: "is the second note higher or lower?", samediff: "are
 // ---- Help ------------------------------------------------------------------------------------------------
 var HELP_TEXT = "Welcome to " + APP_NAME + ", version " + VERSION + ".\n\n" +
   "Learn music theory, every kind of music and every kind of instrument, with Josh and Carol. Copyright (C) 2026 Carol and Josh (jhdrummer3). Free software under the GNU AGPL, version 3 or later.\n\n" +
-  "THE TABS. Courses: " + "13 courses, each with 3 stages. Every stage has 3 lessons, a quiz for each lesson, and a stage quiz. Each course ends with a final test. Matching Game: match music words to their meanings, or sounds to their names. Study Guide: notes for every lesson, the words to know, and the answers to remember. You can add your own notes. Music Lab: play notes, scales, chords and intervals on many instruments. My Progress: your points, badges and how far you are in each course. Sign In: make a learner so your progress is saved. Settings and Help.\n\n" +
+  "THE TABS. Courses: " + "13 courses, each with 3 stages. Every stage has 3 lessons, a quiz for each lesson, and a stage quiz. Each course ends with a final test. Every course also has a Sound Gallery: named sounds of its instruments or kinds of music, a Play all with names tour, and a Name That Sound quiz. Matching Game: match music words to their meanings, or sounds to their names. Study Guide: notes for every lesson, the words to know, and the answers to remember. You can add your own notes. Music Lab: play notes, scales, chords and intervals on many instruments. My Progress: your points, badges and how far you are in each course. Sign In: make a learner so your progress is saved. Settings and Help.\n\n" +
   "LESSONS. Read the lesson, or press Read aloud. Press the Listen buttons to hear the examples. Then take the lesson quiz. Get at least 60 percent to finish the lesson. Your study notes are ready right after.\n\n" +
   "QUIZZES. Choose an answer. You hear if it was right, and why. Some questions have a Play the sound button: listen first, then answer. Three right in a row gives a sparkle. 60 percent passes, 80 percent gets 2 stars, 100 percent gets 3 stars.\n\n" +
+  "SOUND GALLERY. Open a course and choose Sound Gallery. Each button plays one sound and says what to listen for. Play all with names says each name, then plays its sound; press Escape or Stop to end it. Name That Sound plays 10 sounds; you choose what each one is.\n\n" +
   "MATCHING GAME. Choose an item in the first list, then its match in the second list. For sound sets, choosing a sound plays it.\n\n" +
   "KEYS. Tab and the arrow keys move. Enter or Space chooses. Escape goes back. F1 is help. F2 turns the voice on or off. F3 turns sound effects on or off. F5 repeats what was said last. Control with 1 to 7 opens a tab: 1 Courses, 2 Matching Game, 3 Study Guide, 4 Music Lab, 5 My Progress, 6 Sign In, 7 Settings. In the Music Lab piano, the keys A W S E D F T G Y H U J K play the notes from C to the next C, and Z and X move down or up an octave.\n\n" +
   "SAVING. When you are signed in, everything saves by itself after every quiz, match and note. A guest's progress is not saved.\n\n" +

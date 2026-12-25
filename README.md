@@ -27,13 +27,19 @@ https://sona-groop.github.io/music-theory-with-josh-and-carol/
 - **Quizzes**: a quiz after every lesson, a stage quiz and a final test. 324 written questions,
   plus listening questions made fresh every time. Each answer tells you why. Stars and streaks.
 - **243 Listen examples** in the lessons: notes, scales, chords, rhythms and instruments.
+- **A Sound Gallery in every course**: 221 named sounds, so each instrument and each kind of
+  music can be told apart clearly. Each sound says what to listen for. Music styles are played
+  by a whole band at once: a jazz combo, a New Orleans band, a rock band, a salsa band, a
+  marching band, gospel, reggae, funk, hip-hop, EDM and more. Play all, with names, says each
+  name and then plays it. A Name That Sound quiz in every course, gallery questions in the
+  stage quizzes and final tests, and the gallery sounds show up as Listen buttons in the lessons.
 - **Matching Game**: match music words to their meanings for each course, or match sounds
-  (intervals, chords, scales, instruments) to their names.
+  (intervals, chords, scales, instruments, and the Sound Gallery of each course) to their names.
 - **Study Guide** tab: notes for every lesson, ready right after you finish it: words to know,
   Josh's tips and Carol's fun facts, and the answers to remember. Add your own notes too.
-- **Music Lab**: play notes, scales, chords and intervals on 39 instruments, or play the piano
+- **Music Lab**: play notes, scales, chords and intervals on 51 instruments, or play the piano
   with your computer keys.
-- **My Progress**: points, badges (27 to earn) and how far you are in each course.
+- **My Progress**: points, badges (29 to earn) and how far you are in each course.
 - **Sign In and Save Progress**: make a learner (a password is optional). Everything saves by
   itself after every quiz, match and note. Guests can try it without saving.
 

@@ -17,9 +17,9 @@ const HERE = GLib.path_get_dirname(System.programPath || System.programInvocatio
 const WWW = GLib.getenv("MUSIC_THEORY_WWW") || GLib.build_filenamev([HERE, "..", "www"]);
 const SILENT = !!GLib.getenv("MUSIC_THEORY_SILENT");   // tests: no speech, no sound
 function readText(path) { const [, bytes] = GLib.file_get_contents(path); return new TextDecoder().decode(bytes); }
-const FILES = ["sounds.js", "theory.js", "courses1.js", "courses2.js", "courses3.js", "courses4.js"];
+const FILES = ["sounds.js", "theory.js", "courses1.js", "courses2.js", "courses3.js", "courses4.js", "gallery.js"];
 const NS = (0, eval)(FILES.map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
-  "\n;({ VERSION, APP_NAME, COURSES, SK, HELP_TEXT, allLessons, findLesson, findStage, findCourse, nextLesson, paragraphs, lessonText, listenClip, lessonQuiz, stageQuiz, finalExam, makeRng, newProgress, fixProgress, recordQuiz, lessonDone, courseStats, courseSummary, nextUp, overall, badgeList, newBadges, matchSets, newMatch, matchPick, matchScore, studyNotes, scaleClip, chordClip, intervalClip, SCALES, CHORD_TYPES, INTERVALS, NOTE_NAMES, spokenNote, midiName, PASS })");
+  "\n;({ GALLERY, courseGallery, galleryFor, galleryQuiz, VERSION, APP_NAME, COURSES, SK, HELP_TEXT, allLessons, findLesson, findStage, findCourse, nextLesson, paragraphs, lessonText, listenClip, lessonQuiz, stageQuiz, finalExam, makeRng, newProgress, fixProgress, recordQuiz, lessonDone, courseStats, courseSummary, nextUp, overall, badgeList, newBadges, matchSets, newMatch, matchPick, matchScore, studyNotes, scaleClip, chordClip, intervalClip, SCALES, CHORD_TYPES, INTERVALS, NOTE_NAMES, spokenNote, midiName, PASS })");
 const NAME = NS.APP_NAME;
 
 // ---- Settings and learners ---------------------------------------------------------------
@@ -82,7 +82,7 @@ class Audio {
     if (!this.has(name)) { try { GLib.mkdir_with_parents(GLib.build_filenamev([this.dir]), 0o755); GLib.file_set_contents(this.path(name), NS.SK.wavBytes(NS.SK.makeClip(spec))); } catch (e) { return false; } }
     this.stopClip();
     this.clipBin = this.start(name, this.settings.examplesVolume / 100);
-    return true;
+    try { const info = Gio.File.new_for_path(this.path(name)).query_info("standard::size", 0, null); return Math.max(0.3, (info.get_size() - 44) / 6 / NS.SK.SOUND_RATE); } catch (e) { return 2; }
   }
   stopClip() { if (this.clipBin) { this.clipBin.set_state(Gst.State.NULL); this.playing.delete(this.clipBin); this.clipBin = null; } }
   stopAll() { for (const pb of this.playing) pb.set_state(Gst.State.NULL); this.playing.clear(); if (this.maker) this.maker.force_exit(); }
@@ -152,7 +152,7 @@ class Win {
     return bar;
   }
   page(id, title, widgets, focus, back, tab) {
-    this.audio.stopClip();
+    this.audio.stopClip(); this.stopTour();
     const old = this.stack.get_child_by_name(id); if (old) this.stack.remove(old);
     const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8, margin: 18 });
     if (tab !== null && this.signedIn) box.pack_start(this.navBar(tab || ""), false, false, 0);
@@ -187,7 +187,8 @@ class Win {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 900, () => { this.audio.play("badge"); return false; });
     return " New badge" + (got.length > 1 ? "s" : "") + ": " + got.map(b => b.name).join(", ") + "!";
   }
-  play(spec) { if (!this.audio.clip(spec) && !SILENT && this.settings.speech) this.say("Sound is not available on this computer.", true); }
+  play(spec) { const d = this.audio.clip(spec); if (!d && !SILENT && this.settings.speech) this.say("Sound is not available on this computer.", true); return d; }
+  playGallery(g) { const p = this.prog(); p.heard++; this.status.set_text(g.name + ". " + g.about); if (p.heard % 25 === 0) { const b = this.celebrate(); if (b) this.say(b.trim(), false); } else this.persist(); return this.play(g.clip); }
   openTab(id) {
     if (!this.signedIn) return;
     ({ courses: () => this.coursesPage(), match: () => this.matchMenu(), study: () => this.studyPage(), lab: () => this.labPage(), progress: () => this.progressPage(), account: () => this.accountPage(), settings: () => this.settingsPage() })[id]();
@@ -250,6 +251,7 @@ class Win {
     if (up) { first = this.button("_Continue: " + (up.lesson ? up.lesson.title : up.stage ? "Stage quiz: " + up.stage.title : "Final test"), () => (up.lesson ? this.lessonPage(up.lesson) : up.stage ? this.startQuiz("stage", up.stage) : this.startQuiz("final", c))); items.push(first); }
     c.stages.forEach(s => { const done = s.lessons.filter(l => NS.lessonDone(p, l.id)).length, b = this.button("Stage " + s.number + ": " + s.title + ". " + done + " of 3 lessons" + (p.stages[s.id] ? ", quiz best " + p.stages[s.id] + " percent" : ""), () => this.stagePage(s)); items.push(b); first = first || b; });
     items.push(this.button("_Final test for " + c.title + (p.finals[c.id] ? ", best " + p.finals[c.id] + " percent" : ""), () => this.startQuiz("final", c), "15 questions from the whole course"));
+    items.push(this.button("Sound Ga_llery: " + NS.courseGallery(c).length + " sounds of " + c.title, () => this.galleryPage(c), "Hear each instrument or kind of music, named"));
     items.push(this.button("Study _guide for this course", () => this.studyCoursePage(c)), this.button("_Back to courses", () => this.coursesPage()));
     this.page("course", c.title, items, first, () => this.coursesPage(), "courses");
     this.say(c.title + ". " + NS.courseSummary(p, c) + "." + (up ? " Choose Continue to go on where you left off." : " You finished this course!"), true);
@@ -268,7 +270,8 @@ class Win {
     this.name(body, l.title, "Lesson text");
     const items = [this.label(l.course.title + ", stage " + l.stage.number + ", lesson " + l.number + " of 3. With " + l.who + ".")];
     items.push(body);
-    if (l.listen.length) { items.push(this.label("Listen:", "big")); l.listen.forEach(li => items.push(this.button("Listen: " + li[0], () => this.play(NS.listenClip(li)), "Plays a music example"))); }
+    const gs = NS.galleryFor(l);
+    if (l.listen.length || gs.length) { items.push(this.label("Listen:", "big")); l.listen.forEach(li => items.push(this.button("Listen: " + li[0], () => this.play(NS.listenClip(li)), "Plays a music example"))); gs.forEach(g => items.push(this.button("Listen: " + g.name, () => this.playGallery(g), g.about))); }
     if (l.terms.length) items.push(this.label("Words to know: " + l.terms.map(t => t[0]).join(", ") + "."));
     const quiz = this.button("Take the lesson _quiz", () => this.startQuiz("lesson", l), "Pass with 60 percent to finish the lesson");
     items.push(quiz, this.button("_Read aloud", () => this.say(l.title + ". " + text, true)), this.button("_Stop reading", () => this.speaker.stop()),
@@ -277,15 +280,15 @@ class Win {
     items.push(this.button("_Back to stage " + l.stage.number, () => this.stagePage(l.stage)));
     this.page("lesson", l.title, items, this.settings.readLessons ? quiz : body, () => this.stagePage(l.stage), "courses");
     this.audio.play("page", 0.6);
-    if (this.settings.readLessons) this.say(l.title + ". " + text + " " + (l.listen.length ? "Press the Listen buttons to hear the examples. " : "") + "Then take the lesson quiz.", true);
+    if (this.settings.readLessons) this.say(l.title + ". " + text + " " + (l.listen.length || gs.length ? "Press the Listen buttons to hear the examples. " : "") + "Then take the lesson quiz.", true);
     else this.say(l.title + ". The lesson text has focus. Read it with your screen reader, or press Read aloud.", true);
   }
 
   // ---- quizzes
   startQuiz(kind, obj) {
-    const qs = kind === "lesson" ? NS.lessonQuiz(obj, this.rng) : kind === "stage" ? NS.stageQuiz(obj, this.rng) : NS.finalExam(obj, this.rng);
-    const title = kind === "lesson" ? "Lesson quiz: " + obj.title : kind === "stage" ? "Stage quiz: " + obj.title : "Final test: " + obj.title;
-    const back = kind === "lesson" ? () => this.lessonPage(obj) : kind === "stage" ? () => this.stagePage(obj) : () => this.coursePage(obj);
+    const qs = kind === "lesson" ? NS.lessonQuiz(obj, this.rng) : kind === "stage" ? NS.stageQuiz(obj, this.rng) : kind === "gallery" ? NS.galleryQuiz(obj, this.rng, 10) : NS.finalExam(obj, this.rng);
+    const title = kind === "lesson" ? "Lesson quiz: " + obj.title : kind === "stage" ? "Stage quiz: " + obj.title : kind === "gallery" ? "Name That Sound: " + obj.title : "Final test: " + obj.title;
+    const back = kind === "lesson" ? () => this.lessonPage(obj) : kind === "stage" ? () => this.stagePage(obj) : kind === "gallery" ? () => this.galleryPage(obj) : () => this.coursePage(obj);
     this.quiz = { kind: kind, obj: obj, id: obj.id, title: title, qs: qs, i: 0, right: 0, streak: 0, back: back };
     this.questionPage(true);
   }
@@ -318,7 +321,7 @@ class Win {
     this.audio.play(r.passed ? "fanfare" : "page");
     if (r.stars) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2300, () => { this.audio.play("star"); return false; });
     let text = "You got " + z.right + " of " + z.qs.length + " right: " + r.pct + " percent. " + (r.stars ? r.stars + " star" + (r.stars > 1 ? "s" : "") + "! " : "") +
-      (r.passed ? (z.kind === "lesson" ? "Lesson finished! Your study notes are ready in the Study Guide." : z.kind === "stage" ? "Stage passed!" : "You passed the final test. Congratulations, graduate!") : "You need 60 percent to pass. Try again; you can do it!") +
+      (r.passed ? (z.kind === "lesson" ? "Lesson finished! Your study notes are ready in the Study Guide." : z.kind === "stage" ? "Stage passed!" : z.kind === "gallery" ? "Great listening!" : "You passed the final test. Congratulations, graduate!") : "You need 60 percent to pass. Try again; you can do it!") +
       (r.better ? " A new best!" : "") + badge + (this.user ? " Saved." : "");
     const items = [this.reading(text)];
     let focus;
@@ -331,11 +334,37 @@ class Win {
       const c = z.obj.course, nextStage = c.stages[z.obj.number];
       if (r.passed) { focus = nextStage ? this.button("Start stage " + nextStage.number + ": " + nextStage.title, () => this.stagePage(nextStage)) : this.button("Take the _final test", () => this.startQuiz("final", c)); items.push(focus); }
       items.push(this.button("_Try the quiz again", () => this.startQuiz("stage", z.obj)), this.button("_Back to the stage", () => this.stagePage(z.obj)));
-    } else items.push(this.button("_Try again", () => this.startQuiz("final", z.obj)), this.button("_Back to the course", () => this.coursePage(z.obj)));
+    } else if (z.kind === "gallery") items.push(this.button("_Try again", () => this.startQuiz("gallery", z.obj)), this.button("_Back to the Sound Gallery", () => this.galleryPage(z.obj)));
+    else items.push(this.button("_Try again", () => this.startQuiz("final", z.obj)), this.button("_Back to the course", () => this.coursePage(z.obj)));
     focus = focus || items[1];
     this.page("result", "Your score", items, focus, () => z.back(), "courses");
     this.say(text, true);
   }
+
+  // ---- sound gallery
+  galleryPage(c) {
+    const p = this.prog(), g = NS.courseGallery(c);
+    const tour = this.button("Play _all, with names", () => this.startTour(c, 0), "Says each name, then plays its sound. Escape stops.");
+    const items = [this.label("Each button plays one sound of " + c.title + " and says what to listen for."), tour, this.button("S_top", () => { this.stopTour(); this.audio.stopClip(); this.speaker.stop(); this.say("Stopped.", true); }),
+      this.button("_Name That Sound quiz" + (p.gallery[c.id] !== undefined ? ", best " + p.gallery[c.id] + " percent" : ""), () => this.startQuiz("gallery", c), "10 sounds: choose what each one is")];
+    g.forEach((it, i) => items.push(this.button((i + 1) + ". " + it.name, () => this.playGallery(it), it.about, it.name + ". " + it.about)));
+    items.push(this.button("Match the _sounds", () => this.matchPage({ id: "gallery-" + c.id, title: "Sounds: " + c.title })), this.button("_Back to " + c.title, () => this.coursePage(c)));
+    this.page("gallery", "Sound Gallery: " + c.title, items, tour, () => this.coursePage(c), "courses");
+    this.say("Sound Gallery for " + c.title + ". " + g.length + " sounds. Choose a sound to hear it, play them all with their names, or take the Name That Sound quiz.", true);
+  }
+  startTour(c, i) {
+    const g = NS.courseGallery(c); this.stopTour(); if (i >= g.length) { this.say("That was every sound of " + c.title + ".", true); return; }
+    const it = g[i], id = ++this.tourId;
+    this.say((i + 1) + ". " + it.name + ".", true);
+    const wait = this.settings.speech ? Math.round(700 + 60 * it.name.length * 165 / this.settings.rate) : 300;
+    this.tourTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, wait, () => {
+      this.tourTimer = 0; if (id !== this.tourId) return false;
+      const d = this.playGallery(it) || 2;
+      this.tourTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(d * 1000) + 700, () => { this.tourTimer = 0; if (id === this.tourId) this.startTour(c, i + 1); return false; });
+      return false;
+    });
+  }
+  stopTour() { this.tourId = (this.tourId || 0) + 1; if (this.tourTimer) { GLib.source_remove(this.tourTimer); this.tourTimer = 0; } }
 
   // ---- matching game
   matchMenu() {
@@ -505,7 +534,7 @@ class Win {
     if (name === "F3") { st.sounds = !st.sounds; this.persist(); this.say(st.sounds ? "Sound effects on." : "Sound effects off.", true); return true; }
     if (name === "F5") { if (this.lastText) this.say(this.lastText, true); return true; }
     if (ctrl && /^[1-7]$/.test(name) && this.signedIn) { this.openTab(TABS[parseInt(name, 10) - 1][0]); return true; }
-    if (name === "Escape") { this.speaker.stop(); this.audio.stopClip(); if (this.backFn) this.backFn(); return true; }
+    if (name === "Escape") { const touring = !!this.tourTimer; this.stopTour(); this.speaker.stop(); this.audio.stopClip(); if (touring) { this.say("Stopped.", true); return true; } if (this.backFn) this.backFn(); return true; }
     return false;
   }
   quit() { this.audio.stopAll(); this.speaker.close(); this.persist(); this.win.destroy(); }
@@ -526,6 +555,11 @@ function selfTest(w) {
   w.matchPage(NS.matchSets()[1]); const m = w.match;
   for (let i = 0; i < m.left.length; i++) { NS.matchPick(m, "left", i); NS.matchPick(m, "right", m.right.findIndex(r => r.pair === m.left[i].pair)); }
   check(m.done, "match finished");
+  w.galleryPage(NS.COURSES[11]); w.startTour(NS.COURSES[11], 0); w.stopTour(); w.playGallery(NS.courseGallery(NS.COURSES[7])[0]);
+  w.startQuiz("gallery", NS.COURSES[8]); check(w.quiz.qs.length === 10 && w.quiz.qs.every(q => q.clip), "gallery quiz");
+  while (w.pageId === "quiz") { const q = w.quiz.qs[w.quiz.i]; w.answer(q.answer); if (w.quiz.i + 1 >= w.quiz.qs.length) { w.quizDone(); break; } w.quiz.i++; w.questionPage(false); }
+  check(w.prog().gallery.band === 100, "gallery score saved");
+  w.matchPage({ id: "gallery-world", title: "Sounds: World" }); check(w.match.sound && w.match.total === 6, "gallery matching");
   w.studyCoursePage(c); w.studyAllPage(c); w.studyLessonPage(l, () => w.studyPage()); w.labPage(); w.labPlay(NS.scaleClip(60, "major", "piano"), "scale");
   w.progressPage(); w.accountPage(); w.helpPage(() => {}); w.signInPage(); w.newProfilePage();
   print("SELFTEST OK " + NS.COURSES.length + " courses, " + NS.allLessons().length + " lessons");
