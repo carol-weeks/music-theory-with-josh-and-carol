@@ -70,7 +70,7 @@ D=$DATA/music-theory-with-josh-and-carol-program
 say "Installing into $D."
 rm -rf "$D.new"
 mkdir -p "$D.new/www" "$D.new/linux" "$BIN" "$DATA/applications" "$DATA/icons/hicolor/scalable/apps"
-cp "$SRC"/www/sounds.js "$SRC"/www/theory.js "$SRC"/www/courses1.js "$SRC"/www/courses2.js "$SRC"/www/courses3.js "$SRC"/www/courses4.js "$D.new/www/"
+cp "$SRC"/www/sounds.js "$SRC"/www/theory.js "$SRC"/www/courses1.js "$SRC"/www/courses2.js "$SRC"/www/courses3.js "$SRC"/www/courses4.js "$SRC"/www/gallery.js "$D.new/www/"
 cp "$SRC"/linux/main.js "$SRC"/linux/makesounds.js "$SRC"/linux/speak_helper.py "$SRC"/linux/app_voices.py "$D.new/linux/"
 cp "$SRC/LICENSE" "$D.new/"
 rm -rf "$D"; mv "$D.new" "$D"

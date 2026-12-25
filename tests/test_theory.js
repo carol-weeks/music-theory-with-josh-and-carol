@@ -4,10 +4,10 @@
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const WWW = path.join(__dirname, "..", "www");
-const FILES = ["sounds.js", "theory.js", "courses1.js", "courses2.js", "courses3.js", "courses4.js"];
-const ctx = {}; vm.createContext(ctx);
-for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(WWW, f), "utf8"), ctx, { filename: f });
-const T = vm.runInContext("({ VERSION, COURSES, SK, allLessons, findLesson, findStage, nextLesson, lessonText, lessonQuiz, stageQuiz, finalExam, earQuestion, EAR_KINDS, listenClip, makeRng, newProgress, fixProgress, recordQuiz, courseStats, courseSummary, nextUp, overall, badgeList, newBadges, matchSets, newMatch, matchPick, studyNotes, scaleClip, chordClip, intervalClip, SCALES, CHORD_TYPES, HELP_TEXT })", ctx);
+const FILES = ["sounds.js", "theory.js", "courses1.js", "courses2.js", "courses3.js", "courses4.js", "gallery.js"];
+// Run the files the way a browser does: all together, in this context (a separate vm context is very slow).
+vm.runInThisContext(FILES.map(f => fs.readFileSync(path.join(WWW, f), "utf8")).join("\n;\n"), { filename: "www" });
+const T = vm.runInThisContext("({ GALLERY, courseGallery, galleryFor, galleryQuiz, VERSION, COURSES, SK, allLessons, findLesson, findStage, nextLesson, lessonText, lessonQuiz, stageQuiz, finalExam, earQuestion, EAR_KINDS, listenClip, makeRng, newProgress, fixProgress, recordQuiz, courseStats, courseSummary, nextUp, overall, badgeList, newBadges, matchSets, newMatch, matchPick, studyNotes, scaleClip, chordClip, intervalClip, SCALES, CHORD_TYPES, HELP_TEXT })");
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("FAIL: " + m); } };
 
@@ -49,6 +49,27 @@ for (const c of T.COURSES) {
 }
 ok(lessons === 117, "117 lessons, got " + lessons);
 console.log(`${T.COURSES.length} courses, ${lessons} lessons, ${questions} written questions, ${terms} words, ${clips} listen examples`);
+
+// ---- Sound Gallery
+let gcount = 0;
+for (const c of T.COURSES) {
+  const g = T.courseGallery(c);
+  ok(g.length >= 10, c.id + " gallery has at least 10 sounds: " + g.length);
+  ok(new Set(g.map(x => x.name)).size === g.length, c.id + " gallery names are different");
+  for (const it of g) {
+    gcount++;
+    ok(it.about && it.about.length > 3, it.id + " says what to listen for");
+    ok(!it.lesson || T.findLesson(it.lesson), it.id + " links to a real lesson: " + it.lesson);
+    for (const part of it.clip.parts || [it.clip]) { ok(instruments.has(part.inst), it.id + " instrument " + part.inst); try { T.SK.parseClip(part.notes); } catch (e) { ok(false, it.id + ": " + e.message); } }
+    const buf = T.SK.makeClip(it.clip); let pk2 = 0; for (let i = 0; i < buf.l.length; i += 7) pk2 = Math.max(pk2, Math.abs(buf.l[i]), Math.abs(buf.r[i]));
+    ok(pk2 > 0.03 && isFinite(pk2), it.id + " makes sound " + pk2);
+    ok(buf.l.length / 48000 < 20, it.id + " is shorter than 20 seconds");
+  }
+  for (const q of T.galleryQuiz(c, T.makeRng(5))) ok(q.choices.length === 4 && q.choices.includes(q.answer) && q.clip, c.id + " gallery question");
+}
+for (const l of T.allLessons()) ok(l.listen.length + T.galleryFor(l).length >= 1, l.id + " has at least one sound");
+const keys = new Set(); for (const c of T.COURSES) for (const it of T.courseGallery(c)) keys.add(T.SK.clipKey(it.clip));
+console.log(gcount + " Sound Gallery sounds, " + keys.size + " different clip files");
 
 // ---- Quizzes and listening questions
 const rng = T.makeRng(7);
@@ -101,7 +122,7 @@ ok(T.nextLesson(T.COURSES[0].stages[2].lessons[2]) === null, "no next lesson acr
 
 // ---- Matching game
 const sets = T.matchSets();
-ok(sets.length >= 15, "match sets " + sets.length);
+ok(sets.length >= 28, "match sets " + sets.length);
 for (const s of sets) {
   const m = T.newMatch(s.id, T.makeRng(3));
   ok(m.total === 6, s.id + " has 6 pairs");
@@ -109,7 +130,7 @@ for (const s of sets) {
   while (!m.done && guard++ < 100) {
     const i = m.left.findIndex(c => m.matched[c.pair] === undefined);
     if (first) { const wrong = m.right.findIndex(c => c.pair !== m.left[i].pair); T.matchPick(m, "left", i); T.matchPick(m, "right", wrong); first = false; continue; }
-    const res = T.matchPick(m, "left", i); if (s.id.startsWith("sound")) ok(res.clip, "sound card plays");
+    const res = T.matchPick(m, "left", i); if (s.id.startsWith("sound") || s.id.startsWith("gallery")) ok(res.clip, "sound card plays");
     T.matchPick(m, "right", m.right.findIndex(c => c.pair === m.left[i].pair));
   }
   ok(m.done && m.misses === 1, s.id + " solved with 1 miss");

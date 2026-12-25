@@ -54,6 +54,16 @@ function playClip(spec) {
   const key = "clip:" + SK.clipKey(spec);
   if (!buffers[key]) buffers[key] = toBuffer(SK.makeClip(spec));
   stopClip(); clipSrc = start(buffers[key], S.examplesVolume / 100);
+  return buffers[key] ? buffers[key].duration : 0;
+}
+function playGallery(g) { const p = prog(); p.heard++; $("status").textContent = g.name + ". " + g.about; if (p.heard % 25 === 0) { const b = celebrate(); if (b) say(b.trim(), false); } else persist(); return playClip(g.clip); }
+let tourId = 0, tourTimer = 0;
+function stopTour() { tourId++; if (tourTimer) { clearTimeout(tourTimer); tourTimer = 0; } }
+function startTour(c, i) {
+  const g = courseGallery(c); stopTour(); if (i >= g.length) { say("That was every sound of " + c.title + ".", true); return; }
+  const it = g[i], id = ++tourId;
+  say((i + 1) + ". " + it.name + ".", true);
+  tourTimer = setTimeout(() => { tourTimer = 0; if (id !== tourId) return; const d = playGallery(it) || 2; tourTimer = setTimeout(() => { tourTimer = 0; if (id === tourId) startTour(c, i + 1); }, Math.round(d * 1000) + 700); }, S.speech ? Math.round(700 + 60 * it.name.length / S.rate) : 300);
 }
 function applyLooks() { document.body.classList.toggle("contrast", !!S.contrast); document.body.classList.toggle("big", !!S.big); }
 
@@ -80,7 +90,7 @@ function nav(current) {
   return n;
 }
 function page(id, title, kids, focus, back, tab) {
-  stopClip();
+  stopClip(); stopTour();
   pageId = id; backFn = back || null;
   const m = $("main"); m.innerHTML = "";
   if (tab !== null && signedIn) m.appendChild(nav(tab || ""));
@@ -149,6 +159,7 @@ function coursePage(c) {
   if (up) { first = btn("Continue: " + (up.lesson ? up.lesson.title : up.stage ? "Stage quiz: " + up.stage.title : "Final test"), () => (up.lesson ? lessonPage(up.lesson) : up.stage ? startQuiz("stage", up.stage) : startQuiz("final", c))); items.push(first); }
   c.stages.forEach(s => { const done = s.lessons.filter(l => lessonDone(p, l.id)).length, b = btn("Stage " + s.number + ": " + s.title + ". " + done + " of 3 lessons" + (p.stages[s.id] ? ", quiz best " + p.stages[s.id] + " percent" : ""), () => stagePage(s)); items.push(b); first = first || b; });
   items.push(btn("Final test for " + c.title + (p.finals[c.id] ? ", best " + p.finals[c.id] + " percent" : ""), () => startQuiz("final", c), "15 questions from the whole course"));
+  items.push(btn("Sound Gallery: " + courseGallery(c).length + " sounds of " + c.title, () => galleryPage(c), "Hear each instrument or kind of music, named"));
   items.push(btn("Study guide for this course", () => studyCoursePage(c)), btn("Back to courses", () => coursesPage()));
   page("course", c.title, items, first, () => coursesPage(), "courses");
   say(c.title + ". " + courseSummary(p, c) + "." + (up ? " Choose Continue to go on where you left off." : " You finished this course!"), true);
@@ -164,7 +175,8 @@ function lessonPage(l) {
   const p = prog(); p.read[l.id] = true; persist();
   const text = lessonText(l), body = reading(text, l.title);
   const items = [p_(l.course.title + ", stage " + l.stage.number + ", lesson " + l.number + " of 3. With " + l.who + "."), body];
-  if (l.listen.length) { items.push(el("h2", { text: "Listen" })); l.listen.forEach(li => items.push(btn("Listen: " + li[0], () => playClip(listenClip(li)), "Plays a music example"))); }
+  const gs = galleryFor(l);
+  if (l.listen.length || gs.length) { items.push(el("h2", { text: "Listen" })); l.listen.forEach(li => items.push(btn("Listen: " + li[0], () => playClip(listenClip(li)), "Plays a music example"))); gs.forEach(g => items.push(btn("Listen: " + g.name, () => playGallery(g), g.about))); }
   if (l.terms.length) items.push(p_("Words to know: " + l.terms.map(t => t[0]).join(", ") + "."));
   const quiz = btn("Take the lesson quiz", () => startQuiz("lesson", l), "Pass with 60 percent to finish the lesson");
   items.push(quiz, btn("Read aloud", () => say(l.title + ". " + text, true)), btn("Stop reading", () => hush()), btn("Study notes for this lesson", () => studyLessonPage(l, () => lessonPage(l))));
@@ -172,16 +184,16 @@ function lessonPage(l) {
   items.push(btn("Back to stage " + l.stage.number, () => stagePage(l.stage)));
   page("lesson", l.title, items, S.readLessons ? null : body, () => stagePage(l.stage), "courses");
   play("page", 0.6);
-  if (S.readLessons) say(l.title + ". " + text + " " + (l.listen.length ? "Press the Listen buttons to hear the examples. " : "") + "Then take the lesson quiz.", true);
+  if (S.readLessons) say(l.title + ". " + text + " " + (l.listen.length || gs.length ? "Press the Listen buttons to hear the examples. " : "") + "Then take the lesson quiz.", true);
   else say(l.title + ".", true);
 }
 
 // ---- Quizzes ---------------------------------------------------------------------------------------
 let Q = null;
 function startQuiz(kind, obj) {
-  const qs = kind === "lesson" ? lessonQuiz(obj, rng) : kind === "stage" ? stageQuiz(obj, rng) : finalExam(obj, rng);
-  const title = kind === "lesson" ? "Lesson quiz: " + obj.title : kind === "stage" ? "Stage quiz: " + obj.title : "Final test: " + obj.title;
-  const back = kind === "lesson" ? () => lessonPage(obj) : kind === "stage" ? () => stagePage(obj) : () => coursePage(obj);
+  const qs = kind === "lesson" ? lessonQuiz(obj, rng) : kind === "stage" ? stageQuiz(obj, rng) : kind === "gallery" ? galleryQuiz(obj, rng, 10) : finalExam(obj, rng);
+  const title = kind === "lesson" ? "Lesson quiz: " + obj.title : kind === "stage" ? "Stage quiz: " + obj.title : kind === "gallery" ? "Name That Sound: " + obj.title : "Final test: " + obj.title;
+  const back = kind === "lesson" ? () => lessonPage(obj) : kind === "stage" ? () => stagePage(obj) : kind === "gallery" ? () => galleryPage(obj) : () => coursePage(obj);
   Q = { kind: kind, obj: obj, id: obj.id, title: title, qs: qs, i: 0, right: 0, streak: 0, back: back };
   questionPage(true);
 }
@@ -209,7 +221,7 @@ function quizDone() {
   const p = prog(), r = recordQuiz(p, Q.kind, Q.id, Q.right, Q.qs.length), badge = celebrate(), z = Q;
   play(r.passed ? "fanfare" : "page"); if (r.stars) setTimeout(() => play("star"), 2300);
   const text = "You got " + z.right + " of " + z.qs.length + " right: " + r.pct + " percent. " + (r.stars ? r.stars + " star" + (r.stars > 1 ? "s" : "") + "! " : "") +
-    (r.passed ? (z.kind === "lesson" ? "Lesson finished! Your study notes are ready in the Study Guide." : z.kind === "stage" ? "Stage passed!" : "You passed the final test. Congratulations, graduate!") : "You need 60 percent to pass. Try again; you can do it!") +
+    (r.passed ? (z.kind === "lesson" ? "Lesson finished! Your study notes are ready in the Study Guide." : z.kind === "stage" ? "Stage passed!" : z.kind === "gallery" ? "Great listening!" : "You passed the final test. Congratulations, graduate!") : "You need 60 percent to pass. Try again; you can do it!") +
     (r.better ? " A new best!" : "") + badge + (user ? " Saved." : "");
   const items = [el("p", { cls: "big", text: text })];
   let focus = null;
@@ -221,9 +233,23 @@ function quizDone() {
     const c = z.obj.course, ns = c.stages[z.obj.number];
     if (r.passed) { focus = ns ? btn("Start stage " + ns.number + ": " + ns.title, () => stagePage(ns)) : btn("Take the final test", () => startQuiz("final", c)); items.push(focus); }
     items.push(btn("Try the quiz again", () => startQuiz("stage", z.obj)), btn("Back to the stage", () => stagePage(z.obj)));
-  } else items.push(btn("Try again", () => startQuiz("final", z.obj)), btn("Back to the course", () => coursePage(z.obj)));
+  } else if (z.kind === "gallery") items.push(btn("Try again", () => startQuiz("gallery", z.obj)), btn("Back to the Sound Gallery", () => galleryPage(z.obj)));
+  else items.push(btn("Try again", () => startQuiz("final", z.obj)), btn("Back to the course", () => coursePage(z.obj)));
   page("result", "Your score", items, focus || items[1], () => z.back(), "courses");
   say(text, true);
+}
+
+// ---- Sound gallery ------------------------------------------------------------------------------
+function galleryPage(c) {
+  const p = prog(), g = courseGallery(c);
+  const tour = btn("Play all, with names", () => startTour(c, 0), "Says each name, then plays its sound. Escape stops.");
+  const items = [p_("Each button plays one sound of " + c.title + " and says what to listen for."), tour, btn("Stop", () => { stopTour(); stopClip(); hush(); say("Stopped.", true); }),
+    btn("Name That Sound quiz" + (p.gallery[c.id] !== undefined ? ", best " + p.gallery[c.id] + " percent" : ""), () => startQuiz("gallery", c), "10 sounds: choose what each one is")];
+  const list = el("div", { role: "group", "aria-label": "Sounds" });
+  g.forEach((it, i) => { const b = btn((i + 1) + ". " + it.name, () => playGallery(it), it.about); b.appendChild(el("span", { cls: "about", text: " " + it.about, "aria-hidden": "true" })); list.appendChild(b); });
+  items.push(list, btn("Match the sounds", () => matchPage({ id: "gallery-" + c.id, title: "Sounds: " + c.title })), btn("Back to " + c.title, () => coursePage(c)));
+  page("gallery", "Sound Gallery: " + c.title, items, tour, () => coursePage(c), "courses");
+  say("Sound Gallery for " + c.title + ". " + g.length + " sounds. Choose a sound to hear it, play them all with their names, or take the Name That Sound quiz.", true);
 }
 
 // ---- Matching game -------------------------------------------------------------------------------
@@ -365,7 +391,7 @@ function helpPage(back) {
 
 // ---- Keys, Back button ------------------------------------------------------------------------------
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { hush(); stopClip(); if (backFn) { e.preventDefault(); backFn(); } return; }
+  if (e.key === "Escape") { const touring = !!tourTimer; stopTour(); hush(); stopClip(); e.preventDefault(); if (touring) { say("Stopped.", true); return; } if (backFn) backFn(); return; }
   if (e.key === "F1") { e.preventDefault(); if (pageId !== "help") helpPage(signedIn ? () => coursesPage() : () => signInPage()); return; }
   if (e.key === "F2") { e.preventDefault(); S.speech = !S.speech; persist(); if (!S.speech) hush(); else say("Voice on.", true); return; }
   if (e.key === "F3") { e.preventDefault(); S.sounds = !S.sounds; persist(); say(S.sounds ? "Sound effects on." : "Sound effects off.", true); return; }
@@ -374,5 +400,5 @@ document.addEventListener("keydown", e => {
   if (native && e.ctrlKey && /^[1-7]$/.test(e.key) && signedIn) { e.preventDefault(); openTab(TABS[parseInt(e.key, 10) - 1][0]); }
 });
 window.appBack = () => { if (backFn) { backFn(); return true; } return false; };
-window.appPause = () => { hush(); stopClip(); };
+window.appPause = () => { stopTour(); hush(); stopClip(); };
 signInPage(true);
